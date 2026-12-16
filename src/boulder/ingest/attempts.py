@@ -19,6 +19,12 @@ Log columns (all optional except file_name; blank cells are fine):
     fall_move      move number of the fall (1 = first move; start or 0 = fell on the
                    start holds); blank on a send
     notes          free text, never used in calculations
+    climber        optional: who climbed, an id from metadata/climbers.csv (e.g. jacob);
+                   older logs without this column still work
+
+Climber details (height, arm span, weight, level) live in metadata/climbers.csv,
+one row per climber, and are joined on by the climber id. Arm span minus height
+is added as ape_index_cm.
 
 Styles are mapped to official names via configs/aliases.yaml ("steep" -> "overhang").
 The join is a LEFT join: every ingested clip appears, with empty log columns if
@@ -39,11 +45,15 @@ from boulder.ingest.clip_name import parse_clip_name
 from boulder.ingest.run import MANIFEST_PATH, load_manifest, save_manifest
 
 LOG_PATH = Path("metadata/attempts.csv")
+CLIMBERS_PATH = Path("metadata/climbers.csv")
 CLIPS_PATH = Path("data/clips.parquet")
 LOG_COLUMNS = ["file_name", "climb_start_s", "climb_end_s", "wall_style", "wall_sections",
                "fall_move", "notes"]
+OPTIONAL_LOG_COLUMNS = ["climber"]  # added later; logs without it still load
 CLEAN_COLUMNS = ["clip_id", "climb_start_s", "climb_end_s", "wall_style", "wall_sections",
-                 "fall_move", "notes"]
+                 "fall_move", "notes", "climber"]
+CLIMBER_COLUMNS = ["climber", "height_cm", "arm_span_cm", "weight_kg", "level", "notes"]
+CLIMBER_NUMBERS = ["height_cm", "arm_span_cm", "weight_kg"]
 DURATION_SLACK_S = 0.5  # climb times may run this far past the reported clip length
 START_MOVE = 0  # fall_move for a fall on the start holds, before move 1
 
@@ -54,7 +64,36 @@ def read_log(path: Path = LOG_PATH) -> pd.DataFrame:
     missing = [c for c in LOG_COLUMNS if c not in log.columns]
     if missing:
         raise ValueError(f"{path} is missing columns: {', '.join(missing)}")
-    return log[LOG_COLUMNS].apply(lambda col: col.str.strip())
+    for col in OPTIONAL_LOG_COLUMNS:
+        if col not in log.columns:
+            log[col] = ""
+    return log[LOG_COLUMNS + OPTIONAL_LOG_COLUMNS].apply(lambda col: col.str.strip())
+
+
+def climber_id(raw: str) -> str | None:
+    """Climber id as stored: trimmed and lower-case ('Jacob ' -> 'jacob'); blank -> None."""
+    text = (raw or "").strip().lower()
+    return text or None
+
+
+def read_climbers(path: Path = CLIMBERS_PATH) -> pd.DataFrame:
+    """Read climbers.csv: one row per climber, numbers as floats, plus ape_index_cm.
+
+    A missing file gives an empty table, so the log works before anyone fills it in.
+    """
+    if not path.exists():
+        return pd.DataFrame(columns=CLIMBER_COLUMNS + ["ape_index_cm"])
+    climbers = pd.read_csv(path, dtype=str, keep_default_na=False)
+    for col in CLIMBER_COLUMNS:
+        if col not in climbers.columns:
+            climbers[col] = ""
+    climbers = climbers[CLIMBER_COLUMNS].apply(lambda col: col.str.strip())
+    climbers["climber"] = climbers["climber"].map(climber_id)
+    for col in CLIMBER_NUMBERS:
+        climbers[col] = pd.to_numeric(climbers[col], errors="coerce")
+    climbers["ape_index_cm"] = climbers["arm_span_cm"] - climbers["height_cm"]
+    climbers = climbers.rename(columns={"notes": "climber_notes"})
+    return climbers.dropna(subset=["climber"]).drop_duplicates("climber")
 
 
 def _style(raw: str, where: str, issues: list[str]) -> str:
@@ -132,7 +171,8 @@ def clean_log(log: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
         rows.append({"clip_id": info.canonical_id, "climb_start_s": climb_start,
                      "climb_end_s": climb_end, "wall_style": style,
                      "wall_sections": sections, "fall_move": fall_move,
-                     "notes": rec["notes"] or None})
+                     "notes": rec["notes"] or None,
+                     "climber": climber_id(rec.get("climber", ""))})
 
     clean = pd.DataFrame(rows, columns=CLEAN_COLUMNS)
     dupes = clean["clip_id"][clean["clip_id"].duplicated()].unique()
@@ -145,9 +185,19 @@ def clean_log(log: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
     return clean.reset_index(drop=True), issues
 
 
-def build_clips(manifest: pd.DataFrame, log: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
-    """Left-join the cleaned log onto the manifest: every ingested clip, one row each."""
+def build_clips(manifest: pd.DataFrame, log: pd.DataFrame,
+                climbers: pd.DataFrame | None = None) -> tuple[pd.DataFrame, list[str]]:
+    """Left-join the cleaned log onto the manifest: every ingested clip, one row each.
+
+    When `climbers` is given, each clip also gets its climber's height, arm span,
+    weight, level and ape index.
+    """
     clean, issues = clean_log(log)
+    if climbers is not None:
+        known = set(climbers["climber"])
+        for name in sorted(set(clean["climber"].dropna()) - known):
+            issues.append(f"climber '{name}' is in the log but not in climbers.csv")
+        clean = clean.merge(climbers, on="climber", how="left", validate="many_to_one")
     unmatched = sorted(set(clean["clip_id"]) - set(manifest["clip_id"]))
     for clip_id in unmatched:
         issues.append(f"{clip_id} is in the log but was never ingested")
@@ -166,6 +216,7 @@ def main() -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--log", type=Path, default=LOG_PATH)
     parser.add_argument("--manifest", type=Path, default=MANIFEST_PATH)
+    parser.add_argument("--climbers", type=Path, default=CLIMBERS_PATH)
     parser.add_argument("--out", type=Path, default=CLIPS_PATH)
     parser.add_argument("--strict", action="store_true", help="exit 1 if any issue is found")
     args = parser.parse_args()
@@ -173,11 +224,13 @@ def main() -> None:
     manifest = load_manifest(args.manifest)
     if manifest.empty:
         sys.exit(f"no manifest at {args.manifest}: run python -m boulder.ingest.run first")
-    clips, issues = build_clips(manifest, read_log(args.log))
+    clips, issues = build_clips(manifest, read_log(args.log), read_climbers(args.climbers))
     save_manifest(clips, args.out)
 
     filled = clips["wall_style"].notna().sum()
-    print(f"wrote {args.out}: {len(clips)} clips, {filled} with a wall style")
+    climbed_by = clips["climber"].notna().sum()
+    print(f"wrote {args.out}: {len(clips)} clips, {filled} with a wall style, "
+          f"{climbed_by} with a climber")
     for issue in issues:
         print("issue:", issue)
     if issues and args.strict:
