@@ -5,9 +5,9 @@ file_name,climb_start_s,climb_end_s,wall_style,wall_sections,fall_move,notes,cli
 2026-10-28_MainRec_Green-V3-4_att01_send_handheld.MOV,5,25,vertical,vertical>overhang,,big dynamic jump,jacob
 2026-11-08_SouthSide_Orange-V5-6_att01_send_handheld.MOV,4,42,slab,slab,,last move crux to the finish,jacob
 2026-11-23_MainRec_Orange-V5-6_att01_send_handheld.MOV,5,49,dihedral,dihedral,,middle move big dynamic jump and catch with 1 arm. corner wall,jacob
-2026-12-12_MainRec_Black-V1-2_att01_fell_tripod.MOV,5,33,vertical,vertical,8,"Claude estimate from frames. climber in black shirt + grey pants. fell on move 8 reaching the top hold (Claude count, may be off by 1)",c1
-2026-12-12_MainRec_Black-V1-2_att01_send_tripod.MOV,5,30,vertical,vertical,,Claude estimate from frames. climber in grey shirt + black shorts,c2
-2026-12-12_MainRec_Black-V3-4_att01_send_tripod.MOV,3,32,overhang,overhang>vertical,,"Claude estimate from frames. starts overhang, goes vertical near the top",c2
-2026-12-12_MainRec_Green-V3-4_att01_send_tripod.MOV,10,32,dihedral,dihedral,,Claude estimate from frames. corner wall. camera bumped at 0:02 before the climb,c2
-2026-12-12_MainRec_Orange-V5-6_att01_fell_tripod.MOV,5,30,vertical,vertical,9,"Claude estimate from frames. fell on move 9, a dynamic reach to the top hold (Claude count, may be off by 1)",c2
+2026-12-12_MainRec_Black-V1-2_att01_fell_tripod.MOV,8,33,vertical,vertical,8,checked 2026-12-16. climber in black shirt + grey pants. fell on move 8 reaching the top hold,c1
+2026-12-12_MainRec_Black-V1-2_att01_send_tripod.MOV,7,30,vertical,vertical,,checked 2026-12-16. climber in grey shirt + black shorts. start checked by Jacob,c2
+2026-12-12_MainRec_Black-V3-4_att01_send_tripod.MOV,5,32,overhang,overhang>vertical,,"checked 2026-12-16. starts overhang, goes vertical near the top",c2
+2026-12-12_MainRec_Green-V3-4_att01_send_tripod.MOV,12,32,dihedral,dihedral,,checked 2026-12-16. corner wall. camera bumped at 0:02 before the climb,c2
+2026-12-12_MainRec_Orange-V5-6_att01_fell_tripod.MOV,6.8,30,vertical,vertical,9,"checked 2026-12-16. fell on move 9, a dynamic reach to the top hold",c2
 2026-12-12_MainRec_Yellow-V1-2_att01_send_tripod.MOV,2,12,vertical,vertical,,Claude estimate from frames. next to a corner and crack,c2
