@@ -1,0 +1,7 @@
+clip_id,climb_start_s,climb_end_s,hand_moves,fall_move,outcome
+2026-12-12_MainRec_Black-V1-2_att01_fell_tripod,11.1,32.6,1,2.0,fell
+2026-12-12_MainRec_Black-V1-2_att01_send_tripod,6.5,30.0,2,,send
+2026-12-12_MainRec_Black-V3-4_att01_send_tripod,15.3,31.7,1,,send
+2026-12-12_MainRec_Green-V3-4_att01_send_tripod,11.9,32.4,0,,send
+2026-12-12_MainRec_Orange-V5-6_att01_fell_tripod,12.0,30.2,5,6.0,fell
+2026-12-12_MainRec_Yellow-V1-2_att01_send_tripod,2.1,12.9,1,,send

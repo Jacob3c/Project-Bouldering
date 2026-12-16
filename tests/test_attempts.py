@@ -10,6 +10,7 @@ from boulder.ingest.attempts import (
     clean_log,
     parse_fall_move,
     parse_seconds,
+    read_climbers,
     read_log,
 )
 
@@ -98,7 +99,7 @@ def test_read_log_keeps_blank_cells_as_text(tmp_path):
     path = tmp_path / "attempts.csv"
     path.write_text(",".join(LOG_COLUMNS) + "\n" + f" {SEND}.MOV " + "," * 6 + " \n")
     log = read_log(path)
-    assert log.iloc[0].tolist() == [f"{SEND}.MOV"] + [""] * 6
+    assert log.iloc[0].tolist() == [f"{SEND}.MOV"] + [""] * 7  # 6 log columns + the optional climber column
 
 
 def test_real_log_file_parses_cleanly():
@@ -166,3 +167,33 @@ def test_climb_end_after_clip_end_is_reported():
     assert issues == []                                   # within the 0.5 s slack
     _, issues = build_clips(manifest, _log({"file_name": f"{SEND}.MOV", "climb_end_s": "0:45"}))
     assert any("after the end of the clip (40.0 s)" in i for i in issues)
+
+
+def test_climber_column_is_optional_and_lower_cased(tmp_path):
+    path = tmp_path / "attempts.csv"
+    path.write_text("file_name,climb_start_s,climb_end_s,wall_style,wall_sections,fall_move,notes\n"
+                    f"{SEND}.MOV,,,,,,\n")
+    log = read_log(path)
+    assert log["climber"].tolist() == [""]
+    clean, _ = clean_log(pd.DataFrame([{**{c: "" for c in LOG_COLUMNS},
+                                        "file_name": f"{SEND}.MOV", "climber": " Jacob "}]))
+    assert clean.iloc[0]["climber"] == "jacob"
+
+
+def test_climbers_are_joined_with_ape_index(tmp_path):
+    path = tmp_path / "climbers.csv"
+    path.write_text("climber,height_cm,arm_span_cm,weight_kg,level,notes\n"
+                    "Jacob,175,180,70,V5,\n")
+    climbers = read_climbers(path)
+    log = pd.DataFrame([{**{c: "" for c in LOG_COLUMNS}, "file_name": f"{SEND}.MOV",
+                         "climber": "jacob"},
+                        {**{c: "" for c in LOG_COLUMNS}, "file_name": f"{FELL}.mp4",
+                         "climber": "c9"}])
+    clips, issues = build_clips(_manifest(SEND, FELL), log, climbers)
+    row = clips.set_index("clip_id").loc[SEND]
+    assert row["height_cm"] == 175 and row["ape_index_cm"] == 5
+    assert any("climber 'c9'" in i for i in issues)
+
+
+def test_missing_climbers_file_is_empty(tmp_path):
+    assert read_climbers(tmp_path / "nope.csv").empty
