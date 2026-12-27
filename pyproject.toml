@@ -13,6 +13,7 @@ dependencies = [
     "rtmlib",          # RTMPose without the MMPose dependency chain (model 2)
     "onnxruntime",     # runs the RTMPose model files
     "opencv-python",   # video I/O and overlay drawing
+    "pillow",          # text on recap videos (boulder.render.recap)
     "numpy",
     "pandas",
     "pyarrow",         # Parquet storage
